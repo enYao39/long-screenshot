@@ -23,7 +23,7 @@ import static com.wellorbetter.longscreenshot.ScrollScreenshotModule.SCREENSHOT;
 import static com.wellorbetter.longscreenshot.ScrollScreenshotModule.SYSTEM_UI;
 import static com.wellorbetter.longscreenshot.ScrollScreenshotModule.TAG;
 
-/** Binds the module's continuous capture action into the optimized Lunaris screenshot shelf. */
+/** Binds continuous capture to the SystemUI screenshot shelf's action model. */
 final class OptimizedSystemUi {
     private static final int SCREENSHOT_TIMEOUT_MESSAGE = 2;
 
@@ -51,7 +51,9 @@ final class OptimizedSystemUi {
     private final Field buttonAppearance;
     private final Field buttonId;
     private final Field buttonClick;
+    private final Field iconField;
     private final Field labelField;
+    private final Field descriptionField;
     private final Class<?> function;
     private final Class<?> button;
     private final Object unit;
@@ -95,7 +97,9 @@ final class OptimizedSystemUi {
         buttonAppearance = Reflect.property(button, "appearance");
         buttonId = Reflect.property(button, "id");
         buttonClick = Reflect.property(button, "onClicked");
+        iconField = Reflect.property(style, "icon");
         labelField = Reflect.property(style, "label");
+        descriptionField = Reflect.property(style, "description");
         appearance = style.getDeclaredConstructor(Drawable.class, CharSequence.class,
                 CharSequence.class, boolean.class);
         appearance.setAccessible(true);
@@ -133,11 +137,11 @@ final class OptimizedSystemUi {
                             (Runnable) () -> onScrollResponse(host, id, owner, executor, future), main);
                 }
             } catch (ReflectiveOperationException | RuntimeException error) {
-                ModuleOptions.issue("Could not observe Lunaris screenshot request", error);
+                ModuleOptions.issue("Could not observe SystemUI screenshot request", error);
             }
             return result;
         });
-        Log.i(TAG, "Installed optimized Lunaris screenshot hooks");
+        Log.i(TAG, "Installed SystemUI screenshot hooks");
     }
 
     private void onScrollResponse(Object host, UUID id, UserHandle owner, Object executor, Future<?> future) {
@@ -149,7 +153,7 @@ final class OptimizedSystemUi {
                 addButton(host, id, owner, response);
             }
         } catch (Exception error) {
-            ModuleOptions.issue("Could not handle Lunaris scroll capture response", error);
+            ModuleOptions.issue("Could not handle SystemUI scroll capture response", error);
         }
     }
 
@@ -166,13 +170,20 @@ final class OptimizedSystemUi {
         int nativeLabelId = context.getResources().getIdentifier("screenshot_scroll_label", "string", SYSTEM_UI);
         CharSequence nativeLabel = nativeLabelId == 0 ? null : context.getText(nativeLabelId);
         boolean replace = ModuleOptions.replaceNative();
-        int position = -1;
+        int nativePosition = -1;
+        int modulePosition = -1;
         for (Object action : original) {
-            CharSequence text = (CharSequence) labelField.get(buttonAppearance.get(action));
-            if (TextUtils.equals(label, text)) continue;
-            boolean nativeScroll = nativeLabel != null && TextUtils.equals(nativeLabel, text);
+            Object style = buttonAppearance.get(action);
+            if (iconField.get(style) instanceof ScrollButtonIcon) {
+                if (modulePosition < 0) modulePosition = updated.size();
+                continue;
+            }
+            CharSequence text = (CharSequence) labelField.get(style);
+            CharSequence description = (CharSequence) descriptionField.get(style);
+            boolean nativeScroll = nativeLabel != null && (TextUtils.equals(nativeLabel, text)
+                    || TextUtils.equals(nativeLabel, description));
             if (!nativeScroll || !replace) updated.add(action);
-            if (nativeScroll) position = updated.size();
+            if (nativeScroll && nativePosition < 0) nativePosition = updated.size();
         }
         Object callback = Proxy.newProxyInstance(loader, new Class<?>[]{function},
                 (proxy, method, args) -> switch (method.getName()) {
@@ -189,11 +200,13 @@ final class OptimizedSystemUi {
         Object entry = allocate.invoke(allocator, button);
         int idValue = nextId.getInt(null);
         nextId.setInt(null, idValue + 1);
-        buttonAppearance.set(entry, appearance.newInstance(icon, label, label, true));
+        buttonAppearance.set(entry, appearance.newInstance(icon, null, label, true));
         buttonId.setInt(entry, idValue);
         buttonClick.set(entry, callback);
+        int position = nativePosition >= 0 ? nativePosition : modulePosition;
         updated.add(position < 0 ? updated.size() : position, entry);
         setActions.invoke(flow, updated);
+        ModuleOptions.debug("Native scroll button matched=" + (nativePosition >= 0) + ", replace=" + replace);
         Log.i(TAG, "Added optimized scroll capture action");
     }
 

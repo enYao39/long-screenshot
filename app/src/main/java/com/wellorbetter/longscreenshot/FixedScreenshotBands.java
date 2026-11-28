@@ -76,6 +76,7 @@ final class FixedScreenshotBands implements AutoCloseable {
     }
 
     int topHeight() { return top == null ? 0 : top.getHeight(); }
+    int bottomHeight() { return bottom == null ? 0 : bottom.getHeight(); }
 
     void writeTop(ScrollPng output) throws IOException {
         if (top != null) output.append(top, 0, top.getHeight());

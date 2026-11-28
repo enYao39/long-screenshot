@@ -60,6 +60,8 @@ final class ContinuousCapture {
     private static final int INPUT_WAIT_FOR_RESULT = 1;
     private static final int INPUT_ASYNC = 0;
     private static final long DISK_RESERVE_BYTES = 64L * 1024 * 1024;
+    // Markup rejects images at or above this pixel count.
+    private static final int MARKUP_PIXEL_LIMIT = 26_214_400;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
     private final Object host;
@@ -106,6 +108,7 @@ final class ContinuousCapture {
     private volatile int position;
     private volatile boolean stationary;
     private int bottom;
+    private int maxOutputHeight;
     private int unchangedGestures;
     private long downTime;
     private long nextTargetCheck;
@@ -273,12 +276,20 @@ final class ContinuousCapture {
             previous = captureFrame(0, baseline);
             anchor = previous;
             if (frameEdges != null) initialFrame = previous;
+            maxOutputHeight = (MARKUP_PIXEL_LIMIT - 1) / previous.bitmap.getWidth();
             output = new ScrollPng(context.getCacheDir(), previous.bitmap.getWidth());
             if (fixedSource != null) {
                 fixedBands = fixedSource.copy();
-                if (fixedBands != null) fixedBands.writeTop(output);
+                if (fixedBands != null) {
+                    if (bodyHeightLimit() < 1) throw new IOException("Fixed areas exceed Markup size limit");
+                    fixedBands.writeTop(output);
+                }
             }
             Log.i(ScrollScreenshotModule.TAG, "Continuous scroll started for screenshot");
+            if (crop.height() >= bodyHeightLimit()) {
+                finish(false);
+                return;
+            }
             input.post(this::beginGesture);
             frames.postDelayed(this::sample, FRAME_MS);
         } catch (Exception | OutOfMemoryError e) {
@@ -401,8 +412,9 @@ final class ContinuousCapture {
 
     private boolean resolveEdges(Frame current, int shift, int written) {
         if (frameEdges == null) {
-            int footer = ScrollAlignment.footer(previous.samples, current.samples, shift, crop.height());
-            if (footer < bottom && footer + anchor.offset > written) bottom = footer;
+            // Disable implicit footer detection while testing the fixed-area settings.
+            // int footer = ScrollAlignment.footer(previous.samples, current.samples, shift, crop.height());
+            // if (footer < bottom && footer + anchor.offset > written) bottom = footer;
             return true;
         }
         if (!edgesResolved && frameEdges.observe(initialFrame.samples, current.samples, position)) {
@@ -419,10 +431,17 @@ final class ContinuousCapture {
         int seam = ScrollAlignment.join(anchor.samples, anchor.offset, current.samples,
                 current.offset, written, crop.height(), top, bottom);
         if (seam >= 0) {
+            int limit = bodyHeightLimit();
+            if (seam >= limit) {
+                finish(false);
+                return;
+            }
             output.append(anchor.bitmap, written - anchor.offset, seam - anchor.offset);
             if (anchor != previous && anchor != initialFrame) recycleFrame(anchor);
             anchor = current;
             ModuleOptions.debug("Continuous scroll accepted seam at row " + seam);
+            int viewportEnd = edgesResolved ? bottom : crop.height();
+            if (anchor.offset + viewportEnd >= limit) finish(false);
         } else if (position - anchor.offset > (bottom - top) * 2 / 3) {
             finish(true);
         }
@@ -430,6 +449,12 @@ final class ContinuousCapture {
 
     private int bodyHeight() {
         return output.height() - (fixedBands == null ? 0 : fixedBands.topHeight());
+    }
+
+    private int bodyHeightLimit() {
+        int fixedRows = fixedBands == null ? 0 : fixedBands.topHeight() + fixedBands.bottomHeight();
+        if (edgesResolved) fixedRows += crop.height() - bottom;
+        return maxOutputHeight - fixedRows;
     }
 
     private void beginGesture() {
@@ -553,11 +578,13 @@ final class ContinuousCapture {
         Uri saved = null;
         try {
             if (anchor == null || output == null) throw new IllegalStateException("No screenshot frame");
+            int start = bodyHeight() - anchor.offset;
+            int limit = bodyHeightLimit() - anchor.offset;
             if (edgesResolved && bottom < crop.height()) {
-                output.append(anchor.bitmap, bodyHeight() - anchor.offset, bottom);
+                output.append(anchor.bitmap, start, Math.min(bottom, limit));
                 output.append(initialFrame.bitmap, bottom, crop.height());
             } else {
-                output.append(anchor.bitmap, bodyHeight() - anchor.offset, crop.height());
+                output.append(anchor.bitmap, start, Math.min(crop.height(), limit));
             }
             if (fixedBands != null) fixedBands.writeBottom(output);
             saved = publish();
