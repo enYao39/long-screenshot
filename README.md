@@ -23,12 +23,15 @@
 
 ## 构建
 
-使用 Android SDK 36 和 JDK 21 构建。Debug 和 Release 分别输出到 `app/build/outputs/apk/debug/` 和 `app/build/outputs/apk/release/`。Release 使用本机 debug key 签名，并启用 R8 优化和资源压缩。
+使用 Android SDK 36 和 JDK 21 构建。各构建类型的 APK 分别输出到 `app/build/outputs/apk/debug/`、`app/build/outputs/apk/debugCi/` 和 `app/build/outputs/apk/release/`。DebugCi 保留 Debug 的可调试属性，启用 R8 代码裁剪和资源压缩。AGP 会在可调试构建中禁用代码优化与混淆。DebugCi 和 Release 都使用本机 debug key 签名。
 
 ```sh
 ./gradlew :app:assembleDebug
+./gradlew :app:assembleDebugCi :app:lintDebugCi
 ./gradlew :app:assembleRelease :app:lintRelease
 ```
+
+GitHub Actions 的 **Compressed Debug APK** 工作流会在推送到 `lunaris-lsposed` 或向该分支提交 Pull Request 时构建并检查 DebugCi APK。构建成功后，可在对应运行记录的 **Artifacts** 下载 `long-screenshot-debug-ci`。CI 使用运行环境的 debug key，签名可能与本机构建或其他运行生成的 APK 不同。
 
 模块入口与源码在 `app/src/main`。以下为原独立 App 的说明，保留供参考。
 

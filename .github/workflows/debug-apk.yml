@@ -1,0 +1,38 @@
+name: Compressed Debug APK
+
+on:
+  push:
+    branches: [lunaris-lsposed]
+  pull_request:
+    branches: [lunaris-lsposed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build and lint compressed Debug APK
+        run: ./gradlew --no-daemon :app:assembleDebugCi :app:lintDebugCi
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: long-screenshot-debug-ci
+          path: app/build/outputs/apk/debugCi/app-debugCi.apk
+          if-no-files-found: error
+          compression-level: 0
