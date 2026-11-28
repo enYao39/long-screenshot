@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">滚动长截图</string>
+    <string name="module_description">从系统截图预览自动滚动页面并拼接长图。</string>
+    <string name="screenshot_category">截图按钮</string>
+    <string name="screenshot_summary">选择截图按钮和长图的导出内容。</string>
+    <string name="replace_title">替换原生长截图按钮</string>
+    <string name="replace_summary">在支持的页面用「滚动长截图」替换「截取更多」。</string>
+    <string name="keep_fixed_title">保留固定界面</string>
+    <string name="keep_fixed_summary">从原始截图各保留一次滚动区域上方和下方的界面，例如标题栏和输入框。</string>
+    <string name="compare_fixed_title">仅用双帧对比识别</string>
+    <string name="compare_fixed_summary">开启时通过画面变化识别固定边缘，关闭时使用系统上报的滚动区域。</string>
+    <string name="module_category">模块设置</string>
+    <string name="module_summary">管理日志、桌面入口和截图进程。</string>
+    <string name="debug_title">调试日志</string>
+    <string name="debug_summary">开启后记录取帧细节和异常堆栈，关闭时仅输出基础 INFO 日志。</string>
+    <string name="hide_title">隐藏桌面图标</string>
+    <string name="hide_summary">隐藏后仍可从 LSPosed 打开设置。</string>
+    <string name="restart_title">重启截图服务</string>
+    <string name="restart_summary">通过 LSPosed 通知截图进程退出。下次截图时，系统会重新启动该进程。</string>
+    <string name="restart_sent">已发送截图服务重启请求。</string>
+    <string name="restart_failed">无法向 LSPosed 发送重启请求。</string>
+    <string name="restart_systemui_title">重启 SystemUI</string>
+    <string name="restart_systemui_summary">通过 Root 权限重启 SystemUI 主进程。状态栏和导航栏可能短暂消失。</string>
+    <string name="restart_systemui_sent">已向 SystemUI 发送重启信号。</string>
+    <string name="restart_systemui_failed">无法重启 SystemUI，请检查 Root 授权后重试。</string>
+    <string name="pending_sync">设置已保存在本机，连接 LSPosed 后自动同步。</string>
+    <string name="expand">展开</string>
+    <string name="collapse">收起</string>
+    <string name="about">关于</string>
+    <string name="version">版本</string>
+</resources>

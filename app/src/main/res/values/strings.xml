@@ -1,4 +1,31 @@
 <resources>
-    <string name="app_name">LongScreenshot</string>
-    <string name="accessibility_service_description">LongScreenshot 需要无障碍服务权限以模拟滑动手势，用于自动滚动截取长图。本服务不收集任何隐私数据。</string>
+    <string name="app_name">Scrolling Screenshot</string>
+    <string name="module_description">Automatically scroll and stitch long screenshots from the system screenshot preview.</string>
+    <string name="screenshot_category">Screenshot button</string>
+    <string name="screenshot_summary">Choose the screenshot actions and what the long image includes.</string>
+    <string name="replace_title">Replace the system long screenshot button</string>
+    <string name="replace_summary">Show Scrolling screenshot in place of Capture more on supported pages.</string>
+    <string name="keep_fixed_title">Keep fixed interface areas</string>
+    <string name="keep_fixed_summary">Include the areas above and below the scrolling content once, such as toolbars and message inputs.</string>
+    <string name="compare_fixed_title">Use frame comparison only</string>
+    <string name="compare_fixed_summary">Identify fixed edges by comparing frames. When off, use the scroll region reported by Android.</string>
+    <string name="module_category">Module settings</string>
+    <string name="module_summary">Manage logging, the launcher shortcut, and the screenshot process.</string>
+    <string name="debug_title">Debug logging</string>
+    <string name="debug_summary">Include detailed capture and error logs. Basic INFO messages are always recorded.</string>
+    <string name="hide_title">Hide launcher icon</string>
+    <string name="hide_summary">Keep access to settings from LSPosed.</string>
+    <string name="restart_title">Restart screenshot service</string>
+    <string name="restart_summary">Ask LSPosed to restart the screenshot process. Android starts it again on the next screenshot.</string>
+    <string name="restart_sent">Screenshot service restart request sent.</string>
+    <string name="restart_failed">Could not send the restart request to LSPosed.</string>
+    <string name="restart_systemui_title">Restart SystemUI</string>
+    <string name="restart_systemui_summary">Restart the main SystemUI process with root access. The status and navigation bars may briefly disappear.</string>
+    <string name="restart_systemui_sent">Restart signal sent to SystemUI.</string>
+    <string name="restart_systemui_failed">Could not restart SystemUI. Check root access and try again.</string>
+    <string name="pending_sync">Settings are saved locally and will sync when LSPosed connects.</string>
+    <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
 </resources>
