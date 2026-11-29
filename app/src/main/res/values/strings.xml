@@ -16,9 +16,9 @@
     <string name="hide_title">Hide launcher icon</string>
     <string name="hide_summary">Keep access to settings from LSPosed.</string>
     <string name="restart_title">Restart screenshot service</string>
-    <string name="restart_summary">Ask LSPosed to restart the screenshot process. Android starts it again on the next screenshot.</string>
+    <string name="restart_summary">Restart the screenshot process with root access. Android starts it again when needed.</string>
     <string name="restart_sent">Screenshot service restart request sent.</string>
-    <string name="restart_failed">Could not send the restart request to LSPosed.</string>
+    <string name="restart_failed">Could not restart the screenshot process. It may already be stopped, or root access may be unavailable.</string>
     <string name="restart_systemui_title">Restart SystemUI</string>
     <string name="restart_systemui_summary">Restart the main SystemUI process with root access. The status and navigation bars may briefly disappear.</string>
     <string name="restart_systemui_sent">Restart signal sent to SystemUI.</string>

@@ -97,7 +97,19 @@ private fun SettingsScreen(store: SettingsStore, version: String) {
     var hidden by rememberSaveable { mutableStateOf(store.launcherHidden()) }
     val synced by store.synchronizedWithLsposed.collectAsState()
     val scope = rememberCoroutineScope()
-    var restartingSystemUi by remember { mutableStateOf(false) }
+    var restarting by remember { mutableStateOf(false) }
+
+    fun restart(request: () -> Boolean, sentMessage: Int, failedMessage: Int) {
+        restarting = true
+        scope.launch {
+            try {
+                val sent = withContext(Dispatchers.IO) { request() }
+                Toast.makeText(store, if (sent) sentMessage else failedMessage, Toast.LENGTH_SHORT).show()
+            } finally {
+                restarting = false
+            }
+        }
+    }
 
     Column(
         Modifier.safeDrawingPadding().fillMaxSize().verticalScroll(rememberScrollState())
@@ -155,11 +167,9 @@ private fun SettingsScreen(store: SettingsStore, version: String) {
                     style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(10.dp))
                 Button(
-                    enabled = synced,
+                    enabled = !restarting,
                     onClick = {
-                        val message = if (store.requestScreenshotRestart()) R.string.restart_sent
-                        else R.string.restart_failed
-                        Toast.makeText(store, message, Toast.LENGTH_SHORT).show()
+                        restart(store::requestScreenshotRestart, R.string.restart_sent, R.string.restart_failed)
                     },
                 ) {
                     Text(stringResource(R.string.restart_title))
@@ -172,19 +182,10 @@ private fun SettingsScreen(store: SettingsStore, version: String) {
                     style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(10.dp))
                 Button(
-                    enabled = !restartingSystemUi,
+                    enabled = !restarting,
                     onClick = {
-                        restartingSystemUi = true
-                        scope.launch {
-                            try {
-                                val sent = withContext(Dispatchers.IO) { store.requestSystemUiRestart() }
-                                val message = if (sent) R.string.restart_systemui_sent
-                                else R.string.restart_systemui_failed
-                                Toast.makeText(store, message, Toast.LENGTH_SHORT).show()
-                            } finally {
-                                restartingSystemUi = false
-                            }
-                        }
+                        restart(store::requestSystemUiRestart, R.string.restart_systemui_sent,
+                            R.string.restart_systemui_failed)
                     },
                 ) {
                     Text(stringResource(R.string.restart_systemui_title))

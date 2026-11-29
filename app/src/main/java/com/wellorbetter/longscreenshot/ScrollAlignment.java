@@ -140,21 +140,35 @@ final class ScrollAlignment {
 
     static int join(int[] older, int olderOffset, int[] newer, int newerOffset,
             int written, int height, int top, int bottom) {
-        int margin = Math.max(top, Math.max(12, height / 12));
-        int start = Math.max(written, newerOffset + margin);
-        int end = Math.min(olderOffset + bottom, newerOffset + bottom) - 18;
-        for (int row = start; row < end; row += 4) {
-            int oldY = row - olderOffset;
-            int newY = row - newerOffset;
-            if (oldY < 0 || newY < 0) continue;
-            if (agreement(older, newer, oldY, newY) <= MATCH_ERROR
-                    && agreement(older, newer, oldY + 4, newY + 4) <= MATCH_ERROR
-                    && agreement(older, newer, oldY + 9, newY + 9) <= MATCH_ERROR
-                    && agreement(older, newer, oldY + 15, newY + 15) <= MATCH_ERROR) {
-                return row;
+        int overlapStart = Math.max(olderOffset, newerOffset) + top;
+        int overlapEnd = Math.min(olderOffset, newerOffset) + bottom;
+        int overlap = overlapEnd - overlapStart;
+        if (overlap < 36) return -1;
+        int inset = overlap / 4;
+        int start = Math.max(written + 1, overlapStart + inset);
+        int end = Math.min(overlapEnd - 16, overlapEnd - inset);
+        if (start > end) return -1;
+        int middle = Math.max(start, (overlapStart + overlapEnd) / 2);
+        middle = Math.min(middle, end);
+        for (int distance = 0; distance <= Math.max(middle - start, end - middle); distance++) {
+            int before = middle - distance;
+            if (before >= start && seamMatches(older, newer, before - olderOffset, before - newerOffset)) {
+                return before;
+            }
+            int after = middle + distance;
+            if (distance > 0 && after <= end
+                    && seamMatches(older, newer, after - olderOffset, after - newerOffset)) {
+                return after;
             }
         }
         return -1;
+    }
+
+    private static boolean seamMatches(int[] older, int[] newer, int oldY, int newY) {
+        return agreement(older, newer, oldY, newY) <= MATCH_ERROR
+                && agreement(older, newer, oldY + 4, newY + 4) <= MATCH_ERROR
+                && agreement(older, newer, oldY + 9, newY + 9) <= MATCH_ERROR
+                && agreement(older, newer, oldY + 15, newY + 15) <= MATCH_ERROR;
     }
 
     /** Returns the first strongly stationary textured row close to the bottom edge. */

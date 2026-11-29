@@ -7,7 +7,6 @@ import java.io.File
 import java.io.IOException
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,17 +45,14 @@ class SettingsStore : Application(), XposedServiceHelper.OnServiceListener {
         packageManager.setComponentEnabledSetting(launcher, state, PackageManager.DONT_KILL_APP)
     }
 
-    @Synchronized
-    fun requestScreenshotRestart(): Boolean = runCatching {
-        service?.getRemotePreferences(ModuleOptions.GROUP)?.edit()
-            ?.putString(ModuleOptions.RESTART_SCREENSHOT, UUID.randomUUID().toString())
-            ?.commit() == true
-    }.getOrDefault(false)
+    fun requestScreenshotRestart(): Boolean = restartProcess(ScrollScreenshotModule.SCREENSHOT_PROCESS)
 
-    fun requestSystemUiRestart(): Boolean = try {
-        // pidof matches the main process name, excluding the :screenshot worker.
+    fun requestSystemUiRestart(): Boolean = restartProcess(ScrollScreenshotModule.SYSTEM_UI)
+
+    private fun restartProcess(name: String): Boolean = try {
+        // pidof matches the full process name, including the worker suffix when present.
         val process = ProcessBuilder("su", "-c",
-            "pids=\$(/system/bin/pidof com.android.systemui) && [ -n \"\$pids\" ] && kill -TERM \$pids")
+            "pids=\$(/system/bin/pidof $name) && kill -TERM \$pids")
             .redirectErrorStream(true)
             .redirectOutput(File("/dev/null"))
             .start()

@@ -9,16 +9,14 @@ final class ModuleOptions {
     static final String KEEP_FIXED_BANDS = "keep_fixed_screenshot_bands";
     static final String COMPARE_FIXED_FRAMES = "compare_fixed_frames";
     static final String DEBUG = "debug_logging";
-    static final String RESTART_SCREENSHOT = "restart_screenshot_worker";
     private static volatile SharedPreferences remote;
 
-    static SharedPreferences connect(ScrollScreenshotModule module) {
+    static void connect(ScrollScreenshotModule module) {
         try {
             remote = module.getRemotePreferences(GROUP);
         } catch (RuntimeException e) {
             Log.i(ScrollScreenshotModule.TAG, "Module settings unavailable. Using defaults.");
         }
-        return remote;
     }
 
     static boolean replaceNative() {

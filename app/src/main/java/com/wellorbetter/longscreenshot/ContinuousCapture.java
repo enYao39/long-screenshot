@@ -50,12 +50,14 @@ import java.util.function.Consumer;
 
 /** Scrolls the visible target at display cadence and commits only registered screenshot rows. */
 final class ContinuousCapture {
-    private static final int FRAME_MS = 105;
+    private static final int FRAME_MS = 125;
     private static final int FRAME_SETTLE_MS = 230;
     private static final int GESTURE_MS = 1650;
     private static final int INPUT_STEP_MS = 16;
     private static final int TARGET_CHECK_MS = 120;
     private static final int SAMPLE_BLOCK_ROWS = 24;
+    private static final int MATCH_BLOCK_SIZE = 24;
+    private static final int MATCH_SEARCH_RADIUS = 16;
     private static final int SAFE_INSETS = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
     private static final int INPUT_WAIT_FOR_RESULT = 1;
     private static final int INPUT_ASYNC = 0;
@@ -103,6 +105,10 @@ final class ContinuousCapture {
     private Frame previous;
     private Frame initialFrame;
     private boolean edgesResolved;
+    private boolean uncertainAlignment;
+    private final int[] matchBlock = new int[MATCH_BLOCK_SIZE * MATCH_BLOCK_SIZE];
+    private final int[] matchStrip = new int[MATCH_BLOCK_SIZE
+            * (MATCH_BLOCK_SIZE + 2 * MATCH_SEARCH_RADIUS)];
     private ScrollPng output;
     private FixedScreenshotBands fixedBands;
     private volatile int position;
@@ -392,10 +398,17 @@ final class ContinuousCapture {
                     captured.samples, crop.height());
             stationary = motion.stationary();
             if (motion.offset() > 0) {
-                position += motion.offset();
+                int shift = exactShift(previous.bitmap, captured.bitmap, motion.offset());
+                if (shift == 0) {
+                    shift = motion.offset();
+                    uncertainAlignment = true;
+                }
+                position += shift;
                 int written = bodyHeight();
                 Frame current = new Frame(captured.bitmap, position, captured.samples);
-                if (resolveEdges(current, motion.offset(), written)) appendFrame(current, written);
+                if (resolveEdges(current, shift, written) && shouldAppend(current)) {
+                    appendFrame(current, written);
+                }
                 if (previous != anchor && previous != initialFrame) recycleFrame(previous);
                 previous = current;
                 captured = null;
@@ -408,6 +421,31 @@ final class ContinuousCapture {
             if (captured != null && captured.bitmap != anchor.bitmap) recycleFrame(captured);
         }
         if (!stopping.get()) frames.postDelayed(this::sample, FRAME_MS);
+    }
+
+    private int exactShift(Bitmap older, Bitmap newer, int estimate) {
+        int minShift = Math.max(1, estimate - MATCH_SEARCH_RADIUS);
+        int maxShift = Math.min(estimate + MATCH_SEARCH_RADIUS,
+                newer.getHeight() - MATCH_BLOCK_SIZE);
+        int lastBlockTop = newer.getHeight() - maxShift - MATCH_BLOCK_SIZE;
+        int candidates = maxShift - minShift + 1;
+        long matches = (1L << candidates) - 1;
+        int stride = MATCH_BLOCK_SIZE;
+        for (int i = 1; i <= 3 && matches != 0; i++) {
+            int x = (newer.getWidth() - stride) * i / 4;
+            int y = lastBlockTop * i / 4;
+            newer.getPixels(matchBlock, 0, stride, x, y, stride, stride);
+            older.getPixels(matchStrip, 0, stride, x, y + minShift, stride, stride + candidates - 1);
+            for (long remaining = matches; remaining != 0; remaining &= remaining - 1) {
+                int offset = Long.numberOfTrailingZeros(remaining);
+                int start = offset * stride;
+                if (!java.util.Arrays.equals(matchBlock, 0, matchBlock.length,
+                        matchStrip, start, start + matchBlock.length)) {
+                    matches &= ~(1L << offset);
+                }
+            }
+        }
+        return Long.bitCount(matches) == 1 ? minShift + Long.numberOfTrailingZeros(matches) : 0;
     }
 
     private boolean resolveEdges(Frame current, int shift, int written) {
@@ -442,9 +480,16 @@ final class ContinuousCapture {
             ModuleOptions.debug("Continuous scroll accepted seam at row " + seam);
             int viewportEnd = edgesResolved ? bottom : crop.height();
             if (anchor.offset + viewportEnd >= limit) finish(false);
-        } else if (position - anchor.offset > (bottom - top) * 2 / 3) {
+        } else if (current.offset - anchor.offset >= (bottom - top) * 3 / 4) {
             finish(true);
         }
+    }
+
+    private boolean shouldAppend(Frame current) {
+        int top = frameEdges == null ? 0 : frameEdges.top();
+        // Start looking at 40% overlap so one sampling interval can cross the target.
+        return current.offset - anchor.offset >= (bottom - top) * 3 / 5
+                || current.offset + bottom >= bodyHeightLimit();
     }
 
     private int bodyHeight() {
@@ -578,6 +623,9 @@ final class ContinuousCapture {
         Uri saved = null;
         try {
             if (anchor == null || output == null) throw new IllegalStateException("No screenshot frame");
+            if (previous != anchor && (frameEdges == null || edgesResolved)) {
+                appendFrame(previous, bodyHeight());
+            }
             int start = bodyHeight() - anchor.offset;
             int limit = bodyHeightLimit() - anchor.offset;
             if (edgesResolved && bottom < crop.height()) {
@@ -641,6 +689,12 @@ final class ContinuousCapture {
             closeWindow();
             return;
         }
+        if (uncertainAlignment) {
+            boolean zh = "zh".equals(context.getResources().getConfiguration()
+                    .getLocales().get(0).getLanguage());
+            toast(zh ? "部分画面未能精确对齐，长图可能有拼接问题"
+                    : "Some frames could not be aligned exactly. The screenshot may have stitching errors.");
+        }
         try {
             api.edit.invoke(Reflect.field(host, "actionIntentCreator"), uri,
                     (Consumer<Intent>) intent -> main.post(() -> launchEditor(intent, partial)));
@@ -658,7 +712,9 @@ final class ContinuousCapture {
             ActivityOptions options = ActivityOptions.makeBasic();
             options.setLaunchDisplayId(displayId);
             api.launch.invoke(context, intent, options.toBundle(), owner);
-            if (partial) toast("滚动提前结束，已保存可确认的部分");
+            if (partial && !uncertainAlignment) {
+                toast("滚动提前结束，已保存可确认的部分");
+            }
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModuleOptions.issue("Could not open system screenshot editor", e);
             toast("长图已保存，无法打开编辑器");

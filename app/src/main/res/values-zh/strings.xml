@@ -16,9 +16,9 @@
     <string name="hide_title">隐藏桌面图标</string>
     <string name="hide_summary">隐藏后仍可从 LSPosed 打开设置。</string>
     <string name="restart_title">重启截图服务</string>
-    <string name="restart_summary">通过 LSPosed 通知截图进程退出。下次截图时，系统会重新启动该进程。</string>
+    <string name="restart_summary">通过 Root 权限重启独立截图进程。系统会在需要时重新启动该进程。</string>
     <string name="restart_sent">已发送截图服务重启请求。</string>
-    <string name="restart_failed">无法向 LSPosed 发送重启请求。</string>
+    <string name="restart_failed">无法重启截图进程。进程可能已停止，或 Root 授权不可用。</string>
     <string name="restart_systemui_title">重启 SystemUI</string>
     <string name="restart_systemui_summary">通过 Root 权限重启 SystemUI 主进程。状态栏和导航栏可能短暂消失。</string>
     <string name="restart_systemui_sent">已向 SystemUI 发送重启信号。</string>
